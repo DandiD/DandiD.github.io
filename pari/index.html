@@ -9,18 +9,38 @@
 <link rel="canonical" href="https://siamopari.app/">
 <script>
 // Pagina ponte di dandid.github.io/pari: Pari ora vive su siamopari.app.
-// I dati che Pari ha salvato in questo browser restano legati a dandid.github.io, quindi li porto con me
-// nel # dell'indirizzo (non arriva a nessun server). Le iscrizioni alle notifiche restano qui: sono legate al dominio.
+// Fino al 31/01/2027 porta con sé, nel # dell'indirizzo (non arriva a nessun server), SOLO dati che non sono
+// credenziali, scelti da una lista esplicita: l'elenco dei gruppi (id, nome, se ha la password), chi sei in ogni
+// gruppo e alcune preferenze. Mai chiavi del dispositivo, chiavi da amministratore, codici d'accesso, recapiti,
+// carte o iscrizioni alle notifiche (dic 2026, sicurezza: un link #import= può prepararlo chiunque).
+// Dal 01/02/2027 il trasloco è chiuso: la pagina manda solo su siamopari.app (rimozione definitiva pianificata).
 (function(){
   var NEW = "https://siamopari.app";
   var path = location.pathname;
   var g = location.hash.slice(1);
+  g = (g.match(/^[A-Za-z0-9]{8,64}(?=&|$)/) || [""])[0];   // solo l'id del gruppo: mai una chiave admin
   var dest = /privacy/.test(path) ? NEW + "/privacy" : NEW + "/groups";
+  var UNTIL = Date.UTC(2027, 0, 31, 23, 59, 59);   // ultimo giorno del trasloco: 31/01/2027
   var data = {}, n = 0;
-  try {
+  var ID = /^[A-Za-z0-9]{8,64}$/;
+  if (Date.now() <= UNTIL) try {
+    var gs = []; try { gs = JSON.parse(localStorage.getItem("pari.groups") || "[]"); } catch(e){}
+    if (Array.isArray(gs)){
+      var list = [];
+      for (var j = 0; j < gs.length && list.length < 50; j++){
+        var x = gs[j];
+        if (x && typeof x.id === "string" && ID.test(x.id)) list.push({ id: x.id, name: String(x.name || "").slice(0, 80), private: !!x.private });
+      }
+      if (list.length){ data["pari.groups"] = JSON.stringify(list); n++; }
+    }
     for (var i = 0; i < localStorage.length; i++){
-      var k = localStorage.key(i);
-      if (k && k.indexOf("pari.") === 0 && k.indexOf("pari.push.") !== 0){ data[k] = localStorage.getItem(k); n++; }
+      var k = localStorage.key(i), v = localStorage.getItem(k);
+      if (typeof k !== "string" || typeof v !== "string") continue;
+      var ok = (/^pari\.me\.[A-Za-z0-9]{8,64}$/.test(k) && /^[A-Za-z0-9_-]{4,40}$/.test(v))
+            || (k === "pari.theme" && (v === "light" || v === "dark"))
+            || (k === "pari.lf" && /^[a-z]{1,10}$/.test(v))
+            || (/^pari\.cur\.[A-Za-z0-9]{8,64}$/.test(k) && /^[A-Z]{3}$/.test(v));
+      if (ok){ data[k] = v; n++; }
     }
   } catch(e){}
   var url = dest;
